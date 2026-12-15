@@ -37,7 +37,7 @@
     return Array.from(files).map(file=>{
       const ext=file.name.split(".").pop().toLowerCase();
       const image=Object.hasOwn(types,ext)&&types[ext].startsWith("image/");
-      if(!Object.hasOwn(types,ext) || (kind==="image")!==image || file.size<1 || file.size>(image?5:20)*1024*1024) throw new Error("INVALID_UPLOAD");
+      if(!Object.hasOwn(types,ext) || (kind==="image")!==image || file.size<1 || file.size>(image?13:20)*1024*1024) throw new Error("INVALID_UPLOAD");
       return {file,ext,kind,media_type:types[ext]};
     });
   }
@@ -60,7 +60,7 @@
     } catch {return false;}
   }
   async function save(input,onCreated=()=>{}) {
-    const imageUploads=validateFiles(input.images,"image"), fileUploads=validateFiles(input.files,"file");
+    const imageUploads=validateFiles(input.images,"image").map((item,index)=>({...item,caption:String(input.imageCaptions?.[index]??"").slice(0,200)})), fileUploads=validateFiles(input.files,"file");
     const kept=input.assets.map(a=>({...a}));
     const imageCount=kept.filter(a=>a.kind==="image").length+imageUploads.length;
     const fileCount=kept.filter(a=>a.kind==="file").length+fileUploads.length;
@@ -85,7 +85,7 @@
       for(const item of [...imageUploads,...fileUploads]) {
         const assetId=crypto.randomUUID(), path=id+"/"+assetId+"."+item.ext;
         check(await client.storage.from(bucket).upload(path,item.file,{contentType:item.media_type,upsert:false}));
-        const asset={id:assetId,kind:item.kind,object_path:path,original_name:item.file.name.slice(0,240),media_type:item.media_type,size_bytes:item.file.size,caption:""};
+        const asset={id:assetId,kind:item.kind,object_path:path,original_name:item.file.name.slice(0,240),media_type:item.media_type,size_bytes:item.file.size,caption:item.caption??""};
         uploaded.push(asset); kept.push(asset);
       }
       const manifest=kept.map((a,i)=>({id:a.id,kind:a.kind,object_path:a.object_path,original_name:a.original_name,media_type:a.media_type,size_bytes:a.size_bytes,caption:a.caption||"",sort_order:i}));

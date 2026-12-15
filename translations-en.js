@@ -269,7 +269,7 @@ window.CSDICEnglish = Object.freeze({
   "사용 공정, 목표 사양과 설계 진행 상태를 확인하고, 제출 규격 검토와 파운드리 제작 절차를 연결합니다.": "Review the process, target specifications and design progress, then connect submission review with the foundry fabrication procedure.",
   "사용 파운드리와 공정, PDK 버전, 목표 주파수·출력·이득 등 핵심 사양을 정리합니다. 설계자료의 제공과 사용 범위는 해당 파운드리의 계약 및 NDA 조건을 따릅니다.": "Summarize the foundry, process, PDK version and key specifications such as frequency, output power and gain. Design resource provision and use are governed by the foundry agreement and NDA.",
   "사진 설명": "Photo caption",
-  "사진 추가 (JPG·PNG·WebP, 각 5 MB, 최대 12장)": "Add photos (JPG, PNG, WebP; up to 5 MB each, maximum 12)",
+  "사진 추가 (JPG·PNG·WebP, 각 13 MB, 최대 12장)": "Add photos (JPG, PNG, WebP; up to 13 MB each, maximum 12)",
   "사진 파일의 실제 형식을 확인해 주세요.": "Check the actual image file format.",
   "사진은 긴 변 1,920px 이내로 자동 압축합니다. 압축한 사진이 원본보다 작을 때만 적용합니다.": "Photos are automatically compressed to a maximum long edge of 1,920 px. A compressed version is used only when it is smaller than the original.",
   "사진은 최대 12장, 첨부파일은 최대 5개입니다.": "You can add up to 12 photos and 5 attachments.",

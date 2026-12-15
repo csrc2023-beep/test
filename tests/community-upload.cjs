@@ -31,6 +31,14 @@ const input={board:'gallery',title:'사진 게시',content:'',author:'관리자'
     assert.equal(manifest[0].size_bytes,120);assert.equal(manifest[0].original_name,'사진.webp');assert.equal(manifest[0].media_type,'image/webp');
     assert.equal(manifest[1].size_bytes,documentFile.size);assert.equal(manifest[1].original_name,'문서.pdf');
   }
+  const limit=13*1024*1024, png=new Uint8Array([137,80,78,71,13,10,26,10]);
+  const large=new File([png,new Uint8Array(limit-png.length)],'large.png',{type:'image/png'});
+  const withCaption=setup();
+  await withCaption.save({...input,images:[large],imageCaptions:['협약식 기념사진']});
+  assert.equal(withCaption.calls.find(x=>x[0]==='commit')[2].p_assets[0].caption,'협약식 기념사진');
+  const tooLarge=setup();
+  await assert.rejects(tooLarge.save({...input,images:[new File([large,'x'],'too-large.png')]}),/INVALID_UPLOAD/);
+  assert.deepEqual(tooLarge.calls,[]);
   const broken=setup(true);await assert.rejects(broken.save(input),/IMAGE_PROCESSING_FAILED/);assert.deepEqual(broken.calls.map(x=>x[0]),['compress']);
   const invalid=setup();await assert.rejects(invalid.save({...input,images:[new File(['bad photo'],'bad.png')]}),/INVALID_IMAGE/);assert.deepEqual(invalid.calls,[]);
   console.log('PASS: all four boards store compressed photo bytes with matching metadata; documents stay intact; invalid photos and compression failures never start uploads.');

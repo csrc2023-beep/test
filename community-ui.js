@@ -59,7 +59,8 @@
       '<label class="member-field">본문<textarea name="content" maxlength="30000" rows="12" placeholder="게시물 내용을 입력하세요">'+esc(p?.content||'')+'</textarea></label>' +
       '<label class="member-check"><input type="checkbox" name="pinned"'+(p?.pinned?' checked':'')+'> 상단 공지로 표시</label>' +
       (images?'<fieldset class="community-existing"><legend>등록한 사진</legend><ul>'+images+'</ul></fieldset>':'')+
-      '<label class="member-field">사진 추가 (JPG·PNG·WebP, 각 5 MB, 최대 12장)<input name="images" type="file" accept=".jpg,.jpeg,.png,.webp" multiple aria-describedby="communityImageHint"></label>'+
+      '<label class="member-field">사진 추가 (JPG·PNG·WebP, 각 13 MB, 최대 12장)<input name="images" type="file" accept=".jpg,.jpeg,.png,.webp" multiple aria-describedby="communityImageHint"></label>'+
+      '<div id="communityNewCaptions"></div>'+
       '<p id="communityImageHint">사진은 긴 변 1,920px 이내로 자동 압축합니다. 압축한 사진이 원본보다 작을 때만 적용합니다.</p>'+
       (files?'<fieldset class="community-existing"><legend>등록한 첨부파일</legend><ul>'+files+'</ul></fieldset>':'')+
       '<label class="member-field">첨부파일 추가 (PDF·Word·Excel·PowerPoint·TXT·ZIP, 각 20 MB, 최대 5개)<input name="files" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.zip" multiple></label>'+
@@ -105,14 +106,32 @@
       observeImages(document.getElementById("homePage"));
     } catch { /* Existing empty states remain if the connection is unavailable. */ }
   }
+  page.addEventListener("change",event=>{
+    const picker=event.target;
+    if(picker.name!=="images"||picker.form?.id!=="communityEditor")return;
+    const fields=picker.form.querySelector("#communityNewCaptions");
+    fields.replaceChildren(...Array.from(picker.files).slice(0,12).map((file,index)=>{
+      const label=document.createElement("label"), name=document.createElement("small"), input=document.createElement("input");
+      label.className="member-field";
+      label.append("사진 설명");
+      name.textContent=file.name;
+      name.setAttribute("translate","no");
+      input.name="new-caption-"+index;
+      input.type="text";
+      input.maxLength=200;
+      label.append(name,input);
+      return label;
+    }));
+  });
   page.addEventListener("submit",async event=>{
     if(event.target.id!=="communityEditor")return;
     event.preventDefault();const form=event.target,route=routeNow(),ticket=generation, data=new FormData(form);
     const publish=event.submitter?.dataset.publish==="1";
     const kept=Object.values(media).filter(a=>a.post_id===editId&&form.elements.namedItem("keep-"+a.id)?.checked)
       .map(a=>({...a,caption:String(data.get("caption-"+a.id)||"").slice(0,200)}));
+    const images=form.elements.namedItem("images").files;
     const input={id:editId,board:route,title:String(data.get("title")||""),content:String(data.get("content")||""),author:String(data.get("author")||""),date:String(data.get("date")||""),pinned:data.has("pinned"),published:publish,assets:kept,
-      images:form.elements.namedItem("images").files,files:form.elements.namedItem("files").files};
+      images,imageCaptions:Array.from(images,(_,index)=>data.get("new-caption-"+index)),files:form.elements.namedItem("files").files};
     form.querySelectorAll("button").forEach(b=>b.disabled=true);status("사진을 압축하고 저장하고 있습니다. 사진과 파일이 많으면 잠시 걸립니다.");
     try {
       if(!(await window.CSDICMembers.getPermissions()).isAdmin) throw new Error("ACCESS_DENIED");
