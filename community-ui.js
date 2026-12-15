@@ -60,6 +60,7 @@
       '<label class="member-check"><input type="checkbox" name="pinned"'+(p?.pinned?' checked':'')+'> 상단 공지로 표시</label>' +
       (images?'<fieldset class="community-existing"><legend>등록한 사진</legend><ul>'+images+'</ul></fieldset>':'')+
       '<label class="member-field">사진 추가 (JPG·PNG·WebP, 각 13 MB, 최대 12장)<input name="images" type="file" accept=".jpg,.jpeg,.png,.webp" multiple aria-describedby="communityImageHint"></label>'+
+      '<label class="member-field">사진 설명<small id="communityFirstPhotoName" translate="no" hidden></small><input name="new-caption-0" type="text" maxlength="200" placeholder="첫 번째 사진 아래에 표시할 설명 (선택)"></label>'+
       '<div id="communityNewCaptions"></div>'+
       '<p id="communityImageHint">사진은 긴 변 1,920px 이내로 자동 압축합니다. 압축한 사진이 원본보다 작을 때만 적용합니다.</p>'+
       (files?'<fieldset class="community-existing"><legend>등록한 첨부파일</legend><ul>'+files+'</ul></fieldset>':'')+
@@ -109,14 +110,18 @@
   page.addEventListener("change",event=>{
     const picker=event.target;
     if(picker.name!=="images"||picker.form?.id!=="communityEditor")return;
+    const photos=Array.from(picker.files).slice(0,12);
+    const firstName=picker.form.querySelector("#communityFirstPhotoName");
+    firstName.textContent=photos[0]?.name??"";
+    firstName.hidden=!photos.length;
     const fields=picker.form.querySelector("#communityNewCaptions");
-    fields.replaceChildren(...Array.from(picker.files).slice(0,12).map((file,index)=>{
+    fields.replaceChildren(...photos.slice(1).map((file,index)=>{
       const label=document.createElement("label"), name=document.createElement("small"), input=document.createElement("input");
       label.className="member-field";
       label.append("사진 설명");
       name.textContent=file.name;
       name.setAttribute("translate","no");
-      input.name="new-caption-"+index;
+      input.name="new-caption-"+(index+1);
       input.type="text";
       input.maxLength=200;
       label.append(name,input);
