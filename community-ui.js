@@ -25,8 +25,9 @@
     return records.posts.map(post=>{
       const attached=byPost.get(post.id)||[];
       const images=attached.filter(a=>a.kind==="image");
-      return {id:post.id,title:post.title,date:post.post_date,author:post.author,pinned:post.pinned,
-        body:[...(post.content?[{type:"paragraph",text:post.content}]:[]),...images.map(a=>({type:"image",src:a.id,caption:a.caption}))],
+      const {subtitle,body}=service.articleText(post);
+      return {id:post.id,title:post.title,subtitle,date:post.post_date,author:post.author,pinned:post.pinned,
+        body:[...(body?[{type:"paragraph",text:body}]:[]),...images.map(a=>({type:"image",src:a.id,caption:a.caption}))],
         attachments:attached.filter(a=>a.kind==="file").map(a=>({path:a.id,name:a.original_name})),thumbnail:images[0]?.id};
     });
   }
@@ -52,11 +53,13 @@
   }
   function editor(route, record) {
     const p=record?.post, list=record?.assets||[];
+    const {subtitle,body}=service.articleText(p);
     const images=assetList(list,"image"), files=assetList(list,"file");
     return '<form id="communityEditor" class="community-editor"><h2>' + esc(service.boards[route]) + (p?' 수정':' 글쓰기') + '</h2><p>게시하면 글·사진·첨부파일은 홈페이지 방문자에게 공개됩니다.</p>' +
       '<label class="member-field">제목<input name="title" required maxlength="160" value="'+esc(p?.title||'')+'"></label>' +
+      (route==="gallery"?'<label class="member-field">부제목 (선택)<input name="subtitle" type="text" maxlength="200" placeholder="사진 위에 표시할 한 줄 요약" value="'+esc(subtitle)+'"></label>':'')+
       '<div class="community-editor-grid"><label class="member-field">작성자<input name="author" required maxlength="40" value="'+esc(p?.author||'관리자')+'"></label><label class="member-field">게시일<input name="date" type="date" required value="'+esc(p?.post_date||today())+'"></label></div>' +
-      '<label class="member-field">본문<textarea name="content" maxlength="30000" rows="12" placeholder="게시물 내용을 입력하세요">'+esc(p?.content||'')+'</textarea></label>' +
+      '<label class="member-field">본문<textarea name="content" maxlength="30000" rows="12" placeholder="게시물 내용을 입력하세요">'+esc(body)+'</textarea></label>' +
       '<label class="member-check"><input type="checkbox" name="pinned"'+(p?.pinned?' checked':'')+'> 상단 공지로 표시</label>' +
       (images?'<fieldset class="community-existing"><legend>등록한 사진</legend><ul>'+images+'</ul></fieldset>':'')+
       '<label class="member-field">사진 추가 (JPG·PNG·WebP, 각 13 MB, 최대 12장)<input name="images" type="file" accept=".jpg,.jpeg,.png,.webp" multiple aria-describedby="communityImageHint"></label>'+
@@ -135,7 +138,7 @@
     const kept=Object.values(media).filter(a=>a.post_id===editId&&form.elements.namedItem("keep-"+a.id)?.checked)
       .map(a=>({...a,caption:String(data.get("caption-"+a.id)||"").slice(0,200)}));
     const images=form.elements.namedItem("images").files;
-    const input={id:editId,board:route,title:String(data.get("title")||""),content:String(data.get("content")||""),author:String(data.get("author")||""),date:String(data.get("date")||""),pinned:data.has("pinned"),published:publish,assets:kept,
+    const input={id:editId,board:route,title:String(data.get("title")||""),subtitle:String(data.get("subtitle")||""),content:String(data.get("content")||""),author:String(data.get("author")||""),date:String(data.get("date")||""),pinned:data.has("pinned"),published:publish,assets:kept,
       images,imageCaptions:Array.from(images,(_,index)=>data.get("new-caption-"+index)),files:form.elements.namedItem("files").files};
     form.querySelectorAll("button").forEach(b=>b.disabled=true);status("사진을 압축하고 저장하고 있습니다. 사진과 파일이 많으면 잠시 걸립니다.");
     try {
@@ -145,6 +148,7 @@
       const next=route+'?id='+saved.id+(publish?'':'&drafts=1');
       if(location.hash.slice(1)===next)render(route,next.split("?")[1]);else location.hash=next;
     } catch(error) {
+      if(error?.message==="POST_TEXT_TOO_LONG") {if(ticket===generation)status("본문과 부제목이 너무 깁니다. 글을 줄여 주세요.");return;}
       if(ticket===generation)status(({INVALID_UPLOAD:"파일 형식과 용량을 확인해 주세요.",INVALID_IMAGE:"사진 파일의 실제 형식을 확인해 주세요.",IMAGE_PROCESSING_FAILED:"사진을 압축하지 못했습니다. 사진 크기를 줄이거나 다른 사진을 선택한 뒤 다시 시도해 주세요.",TOO_MANY_UPLOADS:"사진은 최대 12장, 첨부파일은 최대 5개입니다.",EMPTY_POST:"게시하려면 본문이나 첨부가 필요하며 갤러리는 사진이 필요합니다.",INVALID_POST:"제목·작성자·본문을 확인해 주세요."})[error?.message]||"저장하지 못했습니다. 권한과 연결 상태를 확인한 뒤 다시 시도해 주세요.");
     } finally {if(form.isConnected)form.querySelectorAll("button").forEach(b=>b.disabled=false);}
   });

@@ -3,6 +3,12 @@
   const {client} = window.CSDICMemberClient;
   const bucket = "community-assets";
   const boards = Object.freeze({news:"공지사항",press:"대외홍보",recruit:"채용",gallery:"갤러리"});
+  const subtitlePrefix = "부제목: ";
+  const subtitleLine = /^부제목: ([^\r\n]{0,200})\n\n/;
+  function articleText(post) {
+    const content=post?.content||"", match=post?.board==="gallery"?content.match(subtitleLine):null;
+    return match?{subtitle:match[1],body:content.slice(match[0].length)}:{subtitle:"",body:content};
+  }
   const types = Object.freeze({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",txt:"text/plain",zip:"application/zip"});
   const check = result => {if(result.error) throw result.error;return result.data;};
   async function pages(makeQuery, size=100) {
@@ -65,7 +71,11 @@
     const imageCount=kept.filter(a=>a.kind==="image").length+imageUploads.length;
     const fileCount=kept.filter(a=>a.kind==="file").length+fileUploads.length;
     if(imageCount>12 || fileCount>5) throw new Error("TOO_MANY_UPLOADS");
-    if(!Object.hasOwn(boards,input.board)||!input.title.trim()||input.title.trim().length>160||input.content.length>30000||!input.author.trim()||input.author.trim().length>40) throw new Error("INVALID_POST");
+    const subtitle=input.board==="gallery"?String(input.subtitle??"").trim():"";
+    if(subtitle.length>200||/[\r\n]/.test(subtitle)) throw new Error("INVALID_POST");
+    const content=input.board==="gallery"&&(subtitle||subtitleLine.test(input.content)) ? subtitlePrefix+subtitle+"\n\n"+input.content : input.content;
+    if(content.length>30000) throw new Error("POST_TEXT_TOO_LONG");
+    if(!Object.hasOwn(boards,input.board)||!input.title.trim()||input.title.trim().length>160||!input.author.trim()||input.author.trim().length>40) throw new Error("INVALID_POST");
     if(input.published && ((input.board==="gallery"&&!imageCount)||(!input.content.trim()&&!imageCount&&!fileCount))) throw new Error("EMPTY_POST");
     for(const upload of imageUploads) {
       await verifyImage(upload.file,upload.ext);
@@ -76,7 +86,7 @@
     let id=input.id;
     if(!id) {
       id=crypto.randomUUID();
-      check(await client.from("community_posts").insert({id,board:input.board,title:input.title.trim(),content:input.content,author:input.author.trim(),post_date:input.date,pinned:input.pinned,published:false}).select("id").single());
+      check(await client.from("community_posts").insert({id,board:input.board,title:input.title.trim(),content,author:input.author.trim(),post_date:input.date,pinned:input.pinned,published:false}).select("id").single());
       onCreated(id);
     }
     const uploaded=[];
@@ -89,7 +99,7 @@
         uploaded.push(asset); kept.push(asset);
       }
       const manifest=kept.map((a,i)=>({id:a.id,kind:a.kind,object_path:a.object_path,original_name:a.original_name,media_type:a.media_type,size_bytes:a.size_bytes,caption:a.caption||"",sort_order:i}));
-      check(await client.rpc("save_community_post",{p_post_id:id,p_board:input.board,p_title:input.title.trim(),p_content:input.content,p_author:input.author.trim(),p_post_date:input.date,p_pinned:input.pinned,p_published:input.published,p_assets:manifest}));
+      check(await client.rpc("save_community_post",{p_post_id:id,p_board:input.board,p_title:input.title.trim(),p_content:content,p_author:input.author.trim(),p_post_date:input.date,p_pinned:input.pinned,p_published:input.published,p_assets:manifest}));
       committed=true;
       return {id,cleaned:await cleanup(id)};
     } catch(error) {
@@ -115,5 +125,5 @@
     }
   }
   const download=path=>client.storage.from(bucket).download(path).then(check);
-  window.CSDICCommunityService=Object.freeze({boards,load,get,save,removePost,download});
+  window.CSDICCommunityService=Object.freeze({boards,load,get,save,removePost,download,articleText});
 })();

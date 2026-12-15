@@ -12,4 +12,6 @@
 
 설치: `supabase/community-posts.sql`을 적용한 뒤 `supabase/migrations/20261215024036_community_photo_limit_13mb.sql`을 적용합니다. 기존 서버에 게시판이 있다면 두 번째 SQL만 적용합니다.
 
+갤러리 글쓰기와 수정에서는 제목 아래 **부제목 (선택)**에 요약을 입력할 수 있습니다. 게시글에서 부제목은 사진 위에, 사진 설명은 사진 아래에 표시합니다.
+
 검증: `npm run test:members && npm run test:community`.

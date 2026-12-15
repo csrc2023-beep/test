@@ -17,7 +17,7 @@ function setup(fail=false) {
   };
   const window={CSDICMemberClient:{client},CSDICCommunityImage:{async optimize(file){calls.push(['compress',file]);if(fail)throw new Error('IMAGE_PROCESSING_FAILED');return optimized;}}};
   vm.runInNewContext(source,{window,crypto:{randomUUID},Uint8Array});
-  return {calls,save:input=>window.CSDICCommunityService.save(input)};
+  return {calls,save:input=>window.CSDICCommunityService.save(input),articleText:window.CSDICCommunityService.articleText};
 }
 const input={board:'gallery',title:'사진 게시',content:'',author:'관리자',date:'2026-10-16',pinned:false,published:true,assets:[],images:[photo],files:[documentFile]};
 (async()=>{
@@ -34,8 +34,17 @@ const input={board:'gallery',title:'사진 게시',content:'',author:'관리자'
   const limit=13*1024*1024, png=new Uint8Array([137,80,78,71,13,10,26,10]);
   const large=new File([png,new Uint8Array(limit-png.length)],'large.png',{type:'image/png'});
   const withCaption=setup();
-  await withCaption.save({...input,images:[large],imageCaptions:['협약식 기념사진']});
-  assert.equal(withCaption.calls.find(x=>x[0]==='commit')[2].p_assets[0].caption,'협약식 기념사진');
+  await withCaption.save({...input,images:[large],imageCaptions:['협약식 기념사진'],subtitle:'  에듀칩 실무교육 추진  ',content:'협약식 본문'});
+  const saved=withCaption.calls.find(x=>x[0]==='commit')[2];
+  assert.equal(saved.p_assets[0].caption,'협약식 기념사진');
+  const article=withCaption.articleText({board:'gallery',content:saved.p_content});
+  assert.equal(article.subtitle,'에듀칩 실무교육 추진');
+  assert.equal(article.body,'협약식 본문');
+  assert.equal(withCaption.articleText({board:'news',content:saved.p_content}).body,saved.p_content);
+  const bodyStartsWithSubtitle='부제목: 본문에 속하는 문장\n\n다음 문단';
+  const unchanged=setup();await unchanged.save({...input,content:bodyStartsWithSubtitle});
+  const stored=unchanged.calls.find(x=>x[0]==='commit')[2].p_content;
+  assert.equal(unchanged.articleText({board:'gallery',content:stored}).body,bodyStartsWithSubtitle);
   const tooLarge=setup();
   await assert.rejects(tooLarge.save({...input,images:[new File([large,'x'],'too-large.png')]}),/INVALID_UPLOAD/);
   assert.deepEqual(tooLarge.calls,[]);
