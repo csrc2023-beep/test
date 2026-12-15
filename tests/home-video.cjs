@@ -3,8 +3,13 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../home-video.js'), 'utf8');
+const home = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const ids = ['XonYXb1bTe4', 'V0syHK6EBmQ', 'o1JK79jszqo', 'R0n1ta9dnLM', '8NPgswgbTnE'];
-const fallback = 'WOuwhJwBOus';
+const videoFrame = home.match(/<iframe id="homeVideoPlayer"[^>]*>/)[0];
+const fallback = videoFrame.match(/data-video-id="([^"]+)"/)[1];
+const configuredIds = videoFrame.match(/data-public-video-ids="([^"]+)"/)[1].split(/\s+/);
+assert.deepEqual(configuredIds, ids);
+assert.ok(configuredIds.includes(fallback), 'Signed-in video must be one of the configured public videos');
 
 function fixture({random=0, signedIn=false, viewerReady=true, hidden=false, reduced=false, api=true}={}) {
   class Element {
@@ -15,7 +20,7 @@ function fixture({random=0, signedIn=false, viewerReady=true, hidden=false, redu
     click() { this.listeners.click(); }
   }
   const nodes=Object.fromEntries(['homeVideoPlayer','videoSound','videoPlayback','videoStatus','homePage','homeVideoExternal'].map(id=>[id,new Element()]));
-  nodes.homeVideoPlayer.dataset={videoId:fallback,publicVideoIds:ids.join(' ')};
+  nodes.homeVideoPlayer.dataset={videoId:fallback,publicVideoIds:configuredIds.join(' ')};
   nodes.homePage.hidden=hidden;
   const listeners={}, appended=[], calls=[], state={ready:viewerReady,signedIn};
   let player, options;
@@ -72,7 +77,7 @@ f.viewer(false); assert(ids.includes(f.selected()));
 const afterLogout=f.calls.length; f.viewer(false); assert.equal(f.calls.length,afterLogout);
 const deferred=fixture({viewerReady:false}); assert.equal(deferred.nodes.homeVideoPlayer.src,undefined);
 deferred.viewer(true); assert.equal(deferred.selected(),fallback);
-const transition=fixture(); transition.viewer(true); transition.ready(); assert.deepEqual(transition.calls.at(-1),['load',fallback]);
+const transition=fixture({random:.21}); assert.notEqual(transition.selected(),fallback); transition.viewer(true); transition.ready(); assert.deepEqual(transition.calls.at(-1),['load',fallback]);
 const hidden=fixture({hidden:true}); assert.equal(hidden.nodes.homeVideoPlayer.src,undefined);
 hidden.nodes.homePage.hidden=false; hidden.event('hashchange'); assert(hidden.nodes.homeVideoPlayer.src);
 const reduced=fixture({reduced:true}); reduced.ready(); assert(!reduced.calls.some(call=>call[0]==='play'));
